@@ -69,8 +69,50 @@ jobs:
       - name: Installed-plugin audit script self-test
         run: python3 scripts/audit_installed.py --help > /dev/null
 
+  gate-negative-tests:
+    needs: validate
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: The gate rejects a wrong fingerprint and an unsigned commit
+        env:
+          CONTENT_REPO_URL: ${{ vars.CONTENT_REPO_URL }}
+          TRUSTED_KEY_FPR: ${{ vars.TRUSTED_KEY_FPR }}
+          TRUSTED_KEY_PUBLIC: ${{ vars.TRUSTED_KEY_PUBLIC }}
+        run: |
+          set -euo pipefail
+          export GNUPGHOME="$RUNNER_TEMP/gnupg"; mkdir -m 700 "$GNUPGHOME"
+          printf '%s\n' "$TRUSTED_KEY_PUBLIC" | gpg --batch --import
+          export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_SYSTEM=/dev/null
+          git clone --quiet --no-checkout "$CONTENT_REPO_URL" "$RUNNER_TEMP/content"
+          git -C "$RUNNER_TEMP/content" config gpg.format openpgp
+          echo "case 1: wrong fingerprint must fail"
+          if bash scripts/verify_signed.sh "$RUNNER_TEMP/content" 0000000000000000000000000000000000000000; then
+            echo "FAIL: gate accepted a wrong fingerprint"; exit 1
+          fi
+          echo "case 2: an unsigned commit pinned in the registry must fail"
+          pinned=$(python3 -c "import json;print(json.load(open('registry.json'))['plugins'][0]['source']['sha'])")
+          git -C "$RUNNER_TEMP/content" checkout --quiet "$pinned"
+          git -C "$RUNNER_TEMP/content" -c user.name=ci -c user.email=ci@example.invalid -c commit.gpgsign=false \
+            commit --quiet --allow-empty -m "unsigned test commit"
+          unsigned=$(git -C "$RUNNER_TEMP/content" rev-parse HEAD)
+          cp registry.json "$RUNNER_TEMP/registry.orig"
+          python3 - "$unsigned" <<'PY'
+          import json, sys
+          r = json.load(open('registry.json'))
+          r['plugins'][0]['source']['sha'] = sys.argv[1]
+          json.dump(r, open('registry.json', 'w'))
+          PY
+          if bash scripts/verify_signed.sh "$RUNNER_TEMP/content" "$TRUSTED_KEY_FPR"; then
+            echo "FAIL: gate accepted an unsigned commit"; exit 1
+          fi
+          cp "$RUNNER_TEMP/registry.orig" registry.json
+          echo "negative cases rejected as expected"
+
   register-dry-run:
-    needs: [validate, verify-signatures]
+    needs: [validate, verify-signatures, gate-negative-tests]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
