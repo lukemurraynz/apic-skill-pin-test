@@ -7,8 +7,8 @@ Verified on the pilot (api-version 2024-06-01-preview): API (kind mcp) + version
 Skills and plugins use the dedicated ARM routes workspaces/default/skills/<n> and plugins/<n> (verified 2026-11-29);
 APIs of kind skill/plugin created under /apis are accepted but never reach the data plane, and versions on them are rejected.
 Native skill versions (skills/<n>/versions/<v>) are accepted but keep only title, lifecycleStage and isDefault; they drop `source`,
-so each pinned version is registered as its own plugin name (see docs). This script only PUTs: removing an entry from registry.json does not delete it from API Center.
-Plugin resourceIds use "/workspaces/default/skills/<name>"."""
+so each pinned version is registered as its own plugin name (see docs).
+Plugin resourceIds use "/workspaces/default/skills/<name>". Plugins are registered as <name>-bundle: a plugin sharing its skill's name merges into one record."""
 import argparse, json, pathlib, subprocess, sys
 a = argparse.ArgumentParser()
 for k in ("sub", "rg", "service"): a.add_argument(f"--{k}", required=True)
@@ -33,12 +33,27 @@ def delete(path):
     print("DELETE", path)
     if a.apply:
         subprocess.run(["az", "rest", "--method", "delete", "--url", f"{base}/{path}?{V}"], check=True)
+def bundle(n): return f"{n}-bundle"
+if a.prune and not a.apply:
+    print("prune: skipped in dry-run (listing needs an Azure sign-in)")
+elif a.prune:
+    urls = {pl["source"]["url"].rstrip("/") + "/" for pl in reg["plugins"]}
+    keep_skills = {pl["name"] for pl in reg["plugins"]}
+    keep_plugins = {bundle(pl["name"]) for pl in reg["plugins"]}
+    skills = listing("skills")
+    owned = {k["name"] for k in skills if any(((k.get("properties", {}).get("source") or {}).get("identifier") or "").startswith(u) for u in urls)}
+    stale_skills = sorted(owned - keep_skills)
+    for pg in listing("plugins"):
+        refs = [r.rsplit("/", 1)[-1] for r in pg.get("properties", {}).get("resourceIds", [])]
+        if pg["name"] not in keep_plugins and refs and all(r in owned for r in refs): delete(f"plugins/{pg['name']}")
+    for n in stale_skills: delete(f"skills/{n}")
+
 put("environments/mcp-prod", {"properties": {"title": "MCP Prod", "kind": "production"}})
 for pl in reg["plugins"]:
     sc = pl["source"]
     put(f"skills/{pl['name']}", {"properties": {"title": pl["name"], "description": pl["description"], "source": {
         "type": "git", "identifier": f"{sc['url']}/tree/{sc['sha']}/{sc['path']}#{sc['path']}/skills/{pl['name']}/SKILL.md"}}})
-    put(f"plugins/{pl['name']}", {"properties": {"title": pl["name"], "summary": pl["description"], "version": pl["version"],
+    put(f"plugins/{bundle(pl['name'])}", {"properties": {"title": bundle(pl["name"]), "summary": pl["description"], "version": pl["version"],
         "resourceIds": [f"/workspaces/default/skills/{pl['name']}"]}})
 for m in reg["mcpServers"]:
     n = m["name"]
@@ -46,16 +61,3 @@ for m in reg["mcpServers"]:
     put(f"apis/{n}/versions/v1", {"properties": {"title": "v1", "lifecycleStage": "production"}})
     put(f"apis/{n}/deployments/prod", {"properties": {"title": n, "environmentId": "/workspaces/default/environments/mcp-prod",
         "versionId": f"/workspaces/default/apis/{n}/versions/v1", "server": {"runtimeUri": [m["url"]]}}})
-
-if a.prune and not a.apply:
-    print("prune: skipped in dry-run (listing needs an Azure sign-in)")
-elif a.prune:
-    urls = {pl["source"]["url"].rstrip("/") + "/" for pl in reg["plugins"]}
-    keep = {pl["name"] for pl in reg["plugins"]}
-    skills = listing("skills")
-    owned = {k["name"] for k in skills if any(((k.get("properties", {}).get("source") or {}).get("identifier") or "").startswith(u) for u in urls)}
-    stale_skills = sorted(owned - keep)
-    for pg in listing("plugins"):
-        refs = [r.rsplit("/", 1)[-1] for r in pg.get("properties", {}).get("resourceIds", [])]
-        if pg["name"] not in keep and refs and all(r in owned for r in refs): delete(f"plugins/{pg['name']}")
-    for n in stale_skills: delete(f"skills/{n}")
