@@ -14,8 +14,7 @@
     }
   },
   "enabledPlugins": {
-    "pin-demo@org-skills": true,
-    "pin-demo-v3@org-skills": true
+    "pin-demo@org-skills": true
   },
   "allowedMcpServers": [
     {

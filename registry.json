@@ -20,21 +20,6 @@
         "ref": "main",
         "sha": "9bf2feb6ff40448056786ff9183644e2b4b215c6"
       }
-    },
-    {
-      "name": "pin-demo-v3",
-      "description": "Demo skill, third release",
-      "version": "3.0.0",
-      "classification": "internal",
-      "owners": [
-        "platform"
-      ],
-      "source": {
-        "url": "https://github.com/lukemurraynz/apic-skill-pin-test",
-        "path": "plugins/pin-demo-v3",
-        "ref": "main",
-        "sha": "e6e10cfc1b9be7e9d003dbf9a62e9e56ceaa9472"
-      }
     }
   ],
   "mcpServers": [
