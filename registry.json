@@ -1,0 +1,35 @@
+{
+  "marketplace": {
+    "name": "org-skills",
+    "owner": {
+      "name": "Platform Engineering"
+    }
+  },
+  "plugins": [
+    {
+      "name": "pin-demo",
+      "description": "Demo skill",
+      "version": "1.0.0",
+      "classification": "internal",
+      "owners": [
+        "platform"
+      ],
+      "source": {
+        "url": "https://github.com/lukemurraynz/apic-skill-pin-test",
+        "path": "plugins/pin-demo",
+        "ref": "main",
+        "sha": "9bf2feb6ff40448056786ff9183644e2b4b215c6"
+      }
+    }
+  ],
+  "mcpServers": [
+    {
+      "name": "ms-learn",
+      "url": "https://learn.microsoft.com/api/mcp",
+      "transport": "http",
+      "owners": [
+        "platform"
+      ]
+    }
+  ]
+}
