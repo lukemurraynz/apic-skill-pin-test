@@ -1,0 +1,25 @@
+{
+  "strictKnownMarketplaces": [
+    {
+      "source": "git",
+      "url": "REPLACE_WITH_ORG_MARKETPLACE_REPO_URL"
+    }
+  ],
+  "extraKnownMarketplaces": {
+    "org-skills": {
+      "source": {
+        "source": "git",
+        "url": "REPLACE_WITH_ORG_MARKETPLACE_REPO_URL"
+      }
+    }
+  },
+  "enabledPlugins": {
+    "pin-demo@org-skills": true
+  },
+  "allowedMcpServers": [
+    {
+      "serverUrl": "https://learn.microsoft.com/api/mcp"
+    }
+  ],
+  "allowManagedMcpServersOnly": true
+}
